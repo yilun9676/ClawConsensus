@@ -1,0 +1,70 @@
+services:
+  # 1. Redis 資料庫
+  redis:
+    image: redis:alpine
+    container_name: claw_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - claw_network
+
+  # 2. Redis 視覺化介面
+  redis-insight:
+    image: redis/redisinsight:latest
+    container_name: claw_dashboard
+    ports:
+      - "5540:5540"
+    depends_on:
+      - redis
+    networks:
+      - claw_network
+  agent-a-hype:
+    build: ./agents/agent_a_hype
+    container_name: claw_agent_a
+    environment:
+      - REDIS_HOST=claw_redis
+    depends_on:
+      - redis
+    networks:
+      - claw_network
+  # 3. Agent B: 大戶機器人 (新增部分!)
+  agent-b:
+    build: ./agents/agent_b_whale
+    container_name: claw_agent_b
+    environment:
+      - REDIS_HOST=claw_redis
+    depends_on:
+      - redis
+    networks:
+      - claw_network
+  # 3. Agent C: 風控機器人 (新增的部分!)
+  agent-c:
+    build: ./agents/agent_c_skeptic  # 告訴它 Dockerfile 在哪裡
+    container_name: claw_agent_c
+    environment:
+      - REDIS_HOST=claw_redis
+      - TARGET_TOKEN=0x55d398326f99059ff775485246999027b3197955 # 這是 BSC 上的 USDT，你可以換成別的
+    depends_on:
+      - redis
+    networks:
+      - claw_network
+
+  # 4. Treasury: 交易執行官 (新增部分!)
+  treasury:
+    build: ./treasury
+    container_name: claw_treasury
+    environment:
+      - REDIS_HOST=claw_redis
+    depends_on:
+      - redis
+    networks:
+      - claw_network
+
+networks:
+  claw_network:
+    driver: bridge
+
+volumes:
+  redis_data:
